@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lattice Encryption Course</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+/* Plan: deep navy "star chart" of lattice points; two tabbed parts; one column, one sketch per idea */
+:root{color-scheme:dark;--bg:#0b1426;--panel:#121f3a;--line:#26385f;--ink:#e8eefc;--mut:#9fb0d3;--cyan:#5cd0e8;--amber:#f5b94a;--rose:#f27a8a;--disp:'Fraunces',Georgia,serif;--body:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--body)}
+.w{max-width:820px;margin:auto;padding:0 18px}h1,h2,h3{font-family:var(--disp);line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(30px,6vw,52px);margin:18px 0 10px}h2{font-size:27px;margin:56px 0 8px}h3{margin:26px 0 4px}p,li{max-width:66ch}
+a{color:var(--cyan)}.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.viz{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:16px 0}
+.viz .cv{min-height:300px}.viz canvas{display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);font-size:14px}
+button{font:500 14px var(--body);background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.on,button[aria-selected=true]{background:var(--amber);border-color:var(--amber);color:#1a1204}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}nav .w{display:flex;gap:8px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.note{border-left:3px solid var(--amber);padding:2px 14px;margin:16px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}td{font-variant-numeric:tabular-nums}
+pre{background:#08101f;border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font:13px/1.55 var(--mono)}code{font-family:var(--mono);font-size:.92em}
+.k{color:var(--cyan)}.c{color:#7f93bc}.s{color:var(--amber)}
+.q button{display:block;margin:6px 0;text-align:left}.q button.ok{border-color:var(--cyan);background:#123d4a}.q button.no{border-color:var(--rose);background:#46202c}
+footer{margin:60px 0 40px;font-size:14px}[hidden]{display:none}
+.fl{padding:6px;line-height:0;border-color:transparent;opacity:.6}.fl[aria-pressed=true]{border-color:var(--amber);opacity:1}.fl svg{border-radius:2px}
+</style>
+<header class="w">
+<h1>Encryption that hides in a lattice</h1>
+<p class="mut">A two-part course on post-quantum cryptography. Part 1 needs no coding experience. Part 2 is for .NET and C# developers. Status: 5 December 2026.</p>
+</header>
+<nav><div class="w" role="tablist"><button id="t1" role="tab" aria-selected="true">Part 1 · The idea</button><button id="t2" role="tab" aria-selected="false">Part 2 · C# and .NET</button><div role="group" aria-label="Language" style="margin-left:auto;display:flex;gap:4px"><button class="fl" data-lang="en" aria-label="English" title="English" aria-pressed="true"><svg viewBox="0 0 60 40" width="27" height="18" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg></button><button class="fl" data-lang="nl" aria-label="Nederlands" title="Nederlands" aria-pressed="false"><svg viewBox="0 0 60 40" width="27" height="18" aria-hidden="true"><path fill="#ae1c28" d="M0 0h60v14H0z"/><path fill="#fff" d="M0 13h60v14H0z"/><path fill="#21468b" d="M0 27h60v13H0z"/></svg></button><button class="fl" data-lang="de" aria-label="Deutsch" title="Deutsch" aria-pressed="false"><svg viewBox="0 0 60 40" width="27" height="18" aria-hidden="true"><path fill="#000" d="M0 0h60v14H0z"/><path fill="#d00" d="M0 13h60v14H0z"/><path fill="#ffce00" d="M0 27h60v13H0z"/></svg></button></div></div></nav>
+
+<main class="w">
+<section id="p1">
+<h2>1. Locks everyone can close</h2>
+<p>When you visit your bank online, your browser and the bank agree on a secret over a public network. <b>Public-key cryptography</b> makes that possible. Think of an open padlock: anyone can snap it shut, only the owner has the key to open it.</p>
+<p>Today's padlocks (RSA and elliptic curves) rely on maths puzzles that are easy to make and very hard to undo, such as finding the two prime numbers behind a huge product.</p>
+<div class="viz"><div class="cv" id="s-lock"></div><div class="ctl mut">Alice's message travels locked. Eve can copy it, but cannot open it. Yet.</div></div>
+
+<h2>2. Why today's approach is under pressure</h2>
+<h3>Quantum computers</h3>
+<p>A large, stable quantum computer running <b>Shor's algorithm</b> would solve the puzzles behind both RSA and elliptic curves. Such a machine does not exist today, but published estimates of the size it needs keep shrinking: from about 20 million qubits for RSA-2048 (2021) to under 1 million (2025), with newer designs claiming far less.</p>
+<h3>Harvest now, decrypt later</h3>
+<p>An attacker can record encrypted traffic today and open it years from now. Anything that must stay secret for a long time (medical files, state secrets, contracts) is already at risk.</p>
+<div class="viz"><div class="cv" id="s-harvest"></div><div class="ctl"><label for="year">Year</label><input id="year" type="range" min="2026" max="2040" value="2026" style="flex:1;min-width:140px"><b id="yl">2026</b><span class="mut">The unlock year (2035) is a made-up example.</span></div></div>
+<h3>The NSA messages</h3>
+<p>The US National Security Agency set a roadmap in 2022 called <b>CNSA 2.0</b>. On <a href="https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/">2 December 2026</a> it raised the alarm and told owners of national security systems to switch <b>immediately</b>.</p>
+<ul>
+<li>The new reason: leading AI companies reported discoveries that affect some cryptography in use today. The NSA did not say which.</li>
+<li>Adversaries are already collecting encrypted data.</li>
+<li>First steps: make an inventory, assess the risk, fix the most urgent items.</li>
+</ul>
+<div class="note"><p><b>Keep calm and separate facts from guesses.</b> CISA says the advances <a href="https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html">do not pose an immediate, widespread threat</a>. Some experts, such as <a href="https://words.filippo.io/nsa-advisory/">Filippo Valsorda</a>, read the advisory as a hint that 256-bit elliptic curves are weakened. That is their interpretation, not an NSA statement.</p></div>
+<div class="scroll"><table><tr><th>When</th><th>Milestone</th></tr>
+<tr><td>Aug 2024</td><td>NIST publishes the first post-quantum standards (ML-KEM, ML-DSA, SLH-DSA)</td></tr>
+<tr><td>2 Dec 2026</td><td>NSA: move now</td></tr>
+<tr><td>2027</td><td>New US national security purchases must support CNSA 2.0</td></tr>
+<tr><td>2030–2033</td><td>CNSA 2.0 becomes exclusive, category by category</td></tr>
+<tr><td>2035</td><td>US government-wide target; NIST plans to disallow RSA and elliptic curves</td></tr></table></div>
+
+<h2>3. What is a lattice?</h2>
+<p>A lattice is an endless, regular grid of points. You build it from two arrows (a <b>basis</b>): walk any whole number of steps along each. The same points can be described by short, tidy arrows or by long, skewed ones.</p>
+<div class="viz"><div class="cv" id="s-lat"></div><div class="ctl"><button id="good" class="on">Good basis (private)</button><button id="bad">Bad basis (public)</button><span class="mut">Tap anywhere to place a target.</span></div></div>
+<p><b>The puzzle:</b> find the lattice point closest to your target. The sketch uses a simple recipe: express the target in the two arrows and round to whole steps. With the good arrows this works. With the bad arrows it often lands far away. In 2 dimensions you can still just look. Real systems use hundreds of dimensions, where no efficient method is publicly known, even with a quantum computer, for the standard parameters.</p>
+
+<h2>4. Adding noise: Learning With Errors</h2>
+<p>Imagine a list of sums that use a secret number. With exact answers, school algebra reveals the secret. Add a small random error to every answer and it becomes very hard. This is <b>Learning With Errors (LWE)</b>, and it is closely tied to finding close points in a lattice.</p>
+<div class="viz"><div class="cv" id="s-noise"></div><div class="ctl"><label for="nz">Noise</label><input id="nz" type="range" min="0" max="30" value="6" style="flex:1;min-width:140px"><span class="mut">Dots are public data. The dashed line is the secret.</span></div></div>
+
+<h2>5. Try it: send one secret bit</h2>
+<p>This is a real, tiny version of the scheme. All numbers live on a clock with 97 positions. A <b>0</b> is sent near the top, a <b>1</b> near the bottom. The noise blurs the value; the secret key removes everything except that blur.</p>
+<div class="viz"><div class="cv" id="s-clock"></div><div class="ctl"><button id="b0">Send 0</button><button id="b1">Send 1</button><label for="en">Noise</label><input id="en" type="range" min="0" max="20" value="2"><b id="res" aria-live="polite"></b></div></div>
+<p class="mut">Turn the noise up and decryption starts to fail. Real parameters are chosen so that this practically never happens. Four numbers of secret is a toy: anyone can break it.</p>
+
+<h2>6. A secret conversation</h2>
+<p>Alice asks Bob a question. Eve sees everything on the wire. Each letter becomes 8 bits, and each bit is locked exactly like the one on the clock above. Press <b>Next</b> to follow along.</p>
+<div class="viz"><div class="cv" id="s-chat"></div><div class="ctl"><button id="cprev">Back</button><button id="cnext" class="on">Next</button><button id="cnew">New keys</button><b id="cstep"></b></div><div id="cinfo" style="padding:0 14px 6px" aria-live="polite"></div></div>
+<h3>Why Eve cannot read it</h3>
+<ul>
+<li>Eve sees only public keys and long lists of numbers that look random.</li>
+<li>The same letter gives different numbers each time, because Alice and Bob pick random rows for every bit.</li>
+<li>To unlock, she needs the secret key. It never leaves its owner. Working it out from the public key means solving the noisy sums from section 4.</li>
+</ul>
+<p class="mut">This toy is small enough for a laptop to try every possible key. Real ML-KEM is far larger, and real apps use it to agree on a key and then encrypt the text with AES. It also takes signatures to prove that the public key really is Bob's.</p>
+
+<div id="vsec">
+<h2 data-v="h">7. The letter V, number by number</h2>
+<p data-v="p"></p>
+<div class="viz"><div class="cv" id="s-v"></div><div class="ctl"><button id="vprev"></button><button id="vnext" class="on"></button><button id="vnew"></button><b id="vstep"></b></div><div class="ctl" id="vbits"></div><div style="padding:0 14px"><pre id="vinfo" style="white-space:pre-wrap;word-break:break-word" aria-live="polite"></pre></div></div>
+<h3 data-v="ch"></h3>
+<p data-v="cp"></p>
+<div class="viz"><div class="ctl" style="border:0"><button id="crack" class="on"></button><progress id="cbar" max="97" value="0" style="flex:1;min-width:120px"></progress></div><div style="padding:0 14px"><p id="cout" aria-live="polite"></p></div></div>
+<div class="viz"><div class="ctl" style="border:0"><label for="dim" data-v="dl"></label><input id="dim" type="range" min="4" max="16" value="4" style="flex:1;min-width:140px"></div><div style="padding:0 14px"><p id="dout"></p></div></div>
+<p data-v="real"></p>
+</div>
+
+<h2>8. Is the lattice itself safe?</h2>
+<p>NIST's new standards <b>ML-KEM</b> (agreeing on a key) and <b>ML-DSA</b> (signatures) are built on lattices with extra structure. On 30 November 2026 Anthropic <a href="https://www.datacamp.com/blog/anthropic-post-quantum-cryptography-breakthrough">published theoretical papers</a>, found by an unreleased Claude model, describing a faster quantum attack on certain structured lattice problems. It is not practical against the standardised parameters, and an expert review group advises to keep migrating, use hybrids and make algorithms easy to swap. It also calls possible improvements an open question.</p>
+<p class="mut">Disclosure: this page was written with Claude, made by Anthropic.</p>
+
+<h2>Check yourself</h2>
+<div class="q" data-a="1"><p>Why act before a quantum computer exists?</p><button>Current encryption slows down over time</button><button>Data recorded today can be decrypted later</button><button>Lattices expire in 2030</button></div>
+<div class="q" data-a="2"><p>What makes LWE hard?</p><button>The numbers are secret prime numbers</button><button>The algorithm is kept hidden</button><button>Small random errors hide the secret</button></div>
+<p><button data-go="2">Continue to Part 2</button></p>
+</section>
+
+<section id="p2" hidden>
+<h2>1. From idea to API</h2>
+<p>ML-KEM is a <b>Key Encapsulation Mechanism</b>. It does not encrypt your data. It gives both sides the same 32-byte secret, which you use with a symmetric cipher such as AES-256-GCM.</p>
+<div class="viz"><div class="cv" id="s-kem"></div><div class="ctl mut">Public key out, ciphertext back, same secret on both sides.</div></div>
+
+<h2>2. Toy LWE in C#</h2>
+<p>The clock demo from Part 1. For learning only: never ship your own cryptography.</p>
+<pre><span class="k">using</span> System.Security.Cryptography;
+
+<span class="k">const int</span> Q = 97, N = 4, M = 8;
+<span class="k">static int</span> Mod(<span class="k">int</span> x) => ((x % Q) + Q) % Q;
+<span class="k">static int</span> Rnd(<span class="k">int</span> a, <span class="k">int</span> b) => RandomNumberGenerator.GetInt32(a, b);
+
+<span class="c">// Key generation: b = A*s + e</span>
+<span class="k">int</span>[] s = Enumerable.Range(0, N).Select(_ => Rnd(0, Q)).ToArray();
+<span class="k">var</span> pub = Enumerable.Range(0, M).Select(_ =>
+{
+    <span class="k">int</span>[] a = Enumerable.Range(0, N).Select(_ => Rnd(0, Q)).ToArray();
+    <span class="k">int</span> b = Mod(a.Zip(s, (x, y) => x * y).Sum() + Rnd(-2, 3));
+    <span class="k">return</span> (A: a, B: b);
+}).ToArray();
+
+<span class="c">// Encrypt one bit: add up a random subset of rows</span>
+(<span class="k">int</span>[] U, <span class="k">int</span> V) Encrypt(<span class="k">int</span> bit)
+{
+    <span class="k">var</span> u = <span class="k">new int</span>[N];
+    <span class="k">int</span> v = bit * (Q / 2);
+    <span class="k">foreach</span> (<span class="k">var</span> row <span class="k">in</span> pub.Where(_ => Rnd(0, 2) == 1))
+    {
+        <span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; N; i++) u[i] = Mod(u[i] + row.A[i]);
+        v = Mod(v + row.B);
+    }
+    <span class="k">return</span> (u, Mod(v));
+}
+
+<span class="c">// Decrypt: remove u*s, then check which half of the clock</span>
+<span class="k">int</span> Decrypt((<span class="k">int</span>[] U, <span class="k">int</span> V) c)
+{
+    <span class="k">int</span> d = Mod(c.V - c.U.Zip(s, (x, y) => x * y).Sum());
+    <span class="k">return</span> d > Q / 4 &amp;&amp; d &lt; 3 * Q / 4 ? 1 : 0;
+}
+
+Console.WriteLine(Decrypt(Encrypt(1))); <span class="c">// 1</span></pre>
+<p>With 8 rows and an error of at most 2, total noise is at most 16, below the limit of about 24. So this toy always decrypts correctly. ML-KEM does the same dance with polynomials of degree 256 (<code>Module-LWE</code>), modulus 3329, compression and checks against tampering.</p>
+
+<h2>3. ML-KEM in .NET 10</h2>
+<p>Built into <code>System.Security.Cryptography</code>. It needs Windows with PQC support in CNG, or Linux with OpenSSL 3.5+. macOS is not supported in .NET 10 (use a container). Always check <code>IsSupported</code>. Some members are still marked experimental.</p>
+<pre><span class="k">using</span> System.Security.Cryptography;
+<span class="k">using</span> System.Text;
+
+<span class="k">if</span> (!MLKem.IsSupported)
+    <span class="k">throw new</span> PlatformNotSupportedException(<span class="s">"ML-KEM unavailable"</span>);
+
+<span class="c">// Alice: create a key pair and publish the public part</span>
+<span class="k">using var</span> alice = MLKem.GenerateKey(MLKemAlgorithm.MLKem768);
+<span class="k">byte</span>[] publicKey = alice.ExportEncapsulationKey();
+
+<span class="c">// Bob: create a shared secret for Alice</span>
+<span class="k">using var</span> bob = MLKem.ImportEncapsulationKey(MLKemAlgorithm.MLKem768, publicKey);
+bob.Encapsulate(<span class="k">out byte</span>[] kemCiphertext, <span class="k">out byte</span>[] bobSecret);
+
+<span class="c">// Bob: derive an AES key and encrypt the message</span>
+<span class="k">byte</span>[] Derive(<span class="k">byte</span>[] secret) => HKDF.DeriveKey(
+    HashAlgorithmName.SHA256, secret, 32, info: <span class="s">"course:v1"</span>u8.ToArray());
+
+<span class="k">byte</span>[] plain = Encoding.UTF8.GetBytes(<span class="s">"Hello, lattice!"</span>);
+<span class="k">byte</span>[] nonce = RandomNumberGenerator.GetBytes(12);
+<span class="k">byte</span>[] cipher = <span class="k">new byte</span>[plain.Length], tag = <span class="k">new byte</span>[16];
+<span class="k">using</span> (<span class="k">var</span> aes = <span class="k">new</span> AesGcm(Derive(bobSecret), 16))
+    aes.Encrypt(nonce, plain, cipher, tag);
+
+<span class="c">// Alice: recover the same secret and decrypt</span>
+<span class="k">byte</span>[] aliceSecret = alice.Decapsulate(kemCiphertext);
+<span class="k">byte</span>[] result = <span class="k">new byte</span>[cipher.Length];
+<span class="k">using</span> (<span class="k">var</span> aes = <span class="k">new</span> AesGcm(Derive(aliceSecret), 16))
+    aes.Decrypt(nonce, cipher, tag, result);
+
+Console.WriteLine(Encoding.UTF8.GetString(result));</pre>
+<div class="note"><p>This shows the building block. It does not authenticate who sent the public key. For network traffic, use TLS 1.3 with a hybrid group such as <code>X25519MLKEM768</code> from your OS or platform instead of building a protocol. CNSA 2.0 itself targets ML-KEM-1024.</p></div>
+
+<h2>4. Signatures with ML-DSA</h2>
+<pre><span class="k">#pragma warning disable</span> SYSLIB5006 <span class="c">// experimental in .NET 10</span>
+<span class="k">using var</span> signer = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa65);
+<span class="k">byte</span>[] data = <span class="s">"release-1.4.0"</span>u8.ToArray();
+<span class="k">byte</span>[] signature = signer.SignData(data);
+
+<span class="k">using var</span> verifier = MLDsa.ImportFromPem(signer.ExportSubjectPublicKeyInfoPem());
+Console.WriteLine(verifier.VerifyData(data, signature)); <span class="c">// True</span></pre>
+
+<h2>5. The price: bigger bytes</h2>
+<p>Check database columns, HTTP header limits, certificates and packet sizes.</p>
+<div class="viz"><div class="cv" id="s-size"></div><div class="ctl mut">Size in bytes of public key plus ciphertext or signature.</div></div>
+
+<h2>6. Your migration checklist</h2>
+<ol>
+<li><b>Inventory:</b> search your code for <code>RSA</code>, <code>ECDsa</code>, <code>ECDiffieHellman</code>, JWT algorithms, certificates and SSH keys.</li>
+<li><b>Prioritise</b> long-lived secrets and key exchange first, then signatures and roots of trust.</li>
+<li><b>Stay swappable:</b> put crypto behind an interface and store an algorithm id and version with the data.</li>
+<li><b>Upgrade</b> to TLS 1.3 and .NET 10; test platform support in CI and production.</li>
+<li><b>Keep</b> AES-256 and SHA-384; they are part of CNSA 2.0.</li>
+</ol>
+<p><a href="https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries">Microsoft Learn: .NET 10 cryptography</a> · <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a> · <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">NSA advisory (PDF)</a></p>
+<div class="q" data-a="0"><p>What does Encapsulate give you?</p><button>A ciphertext and a shared secret</button><button>An encrypted copy of your file</button><button>A digital signature</button></div>
+<p><button data-go="1">Back to Part 1</button></p>
+</section>
+<footer class="mut">Figures on timelines and estimates: <a href="https://postquantum.com/cnsa-2-0/complete-guide/">CNSA 2.0 guide</a>, <a href="https://postquantum.com/quantum-security-reference/what-is-shors-algorithm/">Shor estimates</a>. This field changes quickly.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<script>
+const C={bg:'#121f3a',line:'#26385f',ink:'#e8eefc',mut:'#9fb0d3',cyan:'#5cd0e8',amber:'#f5b94a',rose:'#f27a8a'};
+const $=id=>document.getElementById(id), sketches=[];
+const PAGE={"nl": ["Versleuteling die zich verstopt in een rooster", "Een cursus in twee delen over post-kwantumcryptografie. Deel 1 vraagt geen programmeerervaring. Deel 2 is voor .NET- en C#-ontwikkelaars. Stand: 5 december 2026.", "Deel 1 · Het idee", "Deel 2 · C# en .NET", "1. Sloten die iedereen kan dichtklikken", "Als je online bankiert, spreken je browser en de bank een geheim af via een openbaar netwerk. <b>Publieke-sleutelcryptografie</b> maakt dat mogelijk. Denk aan een open hangslot: iedereen kan het dichtklikken, alleen de eigenaar heeft de sleutel om het te openen.", "De hangsloten van nu (RSA en elliptische krommen) leunen op wiskundepuzzels die makkelijk te maken en heel moeilijk terug te draaien zijn, zoals het vinden van de twee priemgetallen achter een enorm product.", "Alice' bericht reist op slot. Eve kan het kopiëren, maar niet openen. Nog niet.", "2. Waarom de huidige aanpak onder druk staat", "Kwantumcomputers", "Een grote, stabiele kwantumcomputer met <b>het algoritme van Shor</b> zou de puzzels achter zowel RSA als elliptische krommen oplossen. Zo'n machine bestaat nu niet, maar de gepubliceerde schattingen van de benodigde omvang blijven dalen: van zo'n 20 miljoen qubits voor RSA-2048 (2021) naar minder dan 1 miljoen (2025), en nieuwere ontwerpen claimen nog veel minder.", "Nu oogsten, later ontsleutelen", "Een aanvaller kan vandaag versleuteld verkeer opnemen en het jaren later openen. Alles wat lang geheim moet blijven (medische dossiers, staatsgeheimen, contracten) loopt nu al risico.", "Jaar", "Het jaar van ontsleutelen (2035) is een verzonnen voorbeeld.", "De NSA-berichten", "De Amerikaanse National Security Agency publiceerde in 2022 een routekaart: <b>CNSA 2.0</b>. Op <a>2 december 2026</a> sloeg ze alarm en riep ze beheerders van nationale veiligheidssystemen op <b>onmiddellijk</b> over te stappen.", "De nieuwe reden: toonaangevende AI-bedrijven meldden ontdekkingen die een deel van de huidige cryptografie raken. De NSA zei niet welk deel.", "Tegenstanders verzamelen nu al versleutelde gegevens.", "Eerste stappen: maak een inventaris, beoordeel het risico, pak het dringendste aan.", "<b>Blijf kalm en scheid feiten van vermoedens.</b> Volgens CISA vormen de ontwikkelingen <a>geen directe, wijdverbreide dreiging</a>. Sommige experts, zoals <a>Filippo Valsorda</a>, lezen het advies als een hint dat 256-bits elliptische krommen verzwakt zijn. Dat is hun interpretatie, geen uitspraak van de NSA.", "Wanneer", "Mijlpaal", "Aug 2024", "NIST publiceert de eerste post-kwantumstandaarden (ML-KEM, ML-DSA, SLH-DSA)", "2 dec 2026", "NSA: stap nu over", "2027", "Nieuwe Amerikaanse aankopen voor nationale veiligheid moeten CNSA 2.0 ondersteunen", "2030–2033", "CNSA 2.0 wordt per categorie exclusief verplicht", "2035", "Doeljaar voor de hele Amerikaanse overheid; NIST wil RSA en elliptische krommen dan verbieden", "3. Wat is een rooster (lattice)?", "Een rooster is een eindeloos, regelmatig patroon van punten. Je bouwt het met twee pijlen (een <b>basis</b>): zet een geheel aantal stappen langs elk. Dezelfde punten kun je beschrijven met korte, nette pijlen of met lange, scheve.", "Goede basis (privé)", "Slechte basis (publiek)", "Tik ergens om een doel te plaatsen.", "<b>De puzzel:</b> vind het roosterpunt dat het dichtst bij je doel ligt. De schets gebruikt een eenvoudig recept: druk het doel uit in de twee pijlen en rond af op hele stappen. Met de goede pijlen werkt dat. Met de slechte kom je vaak ver weg uit. In 2 dimensies kun je nog gewoon kijken. Echte systemen gebruiken honderden dimensies, waarin voor de standaardparameters geen efficiënte methode publiek bekend is, ook niet met een kwantumcomputer.", "4. Ruis toevoegen: Learning With Errors", "Stel je een lijst sommen voor met een geheim getal erin. Met exacte antwoorden onthult schoolalgebra het geheim. Tel bij elk antwoord een kleine willekeurige fout op en het wordt heel moeilijk. Dit is <b>Learning With Errors (LWE)</b>, nauw verwant aan het vinden van nabije punten in een rooster.", "Ruis", "Stippen zijn publieke gegevens. De stippellijn is het geheim.", "5. Probeer het: verstuur één geheime bit", "Dit is een echte, piepkleine versie van het schema. Alle getallen leven op een klok met 97 posities. Een <b>0</b> wordt bovenaan verstuurd, een <b>1</b> onderaan. De ruis vervaagt de waarde; de geheime sleutel haalt alles weg behalve die vaagheid.", "Stuur 0", "Stuur 1", "Ruis", "Zet de ruis hoger en ontsleutelen gaat mislukken. Echte parameters zijn zo gekozen dat dit praktisch nooit gebeurt. Een geheim van vier getallen is speelgoed: iedereen kan het kraken.", "6. Een geheim gesprek", "Alice stelt Bob een vraag. Eve ziet alles op de lijn. Elke letter wordt 8 bits, en elke bit gaat op slot zoals die op de klok hierboven. Druk op <b>Volgende</b> om mee te kijken.", "Terug", "Volgende", "Nieuwe sleutels", "Waarom Eve het niet kan lezen", "Eve ziet alleen publieke sleutels en lange reeksen getallen die willekeurig lijken.", "Dezelfde letter geeft telkens andere getallen, omdat Alice en Bob voor elke bit willekeurige rijen kiezen.", "Om te openen heeft ze de geheime sleutel nodig. Die verlaat de eigenaar nooit. Hem afleiden uit de publieke sleutel betekent de sommen met ruis uit deel 4 oplossen.", "Dit speelgoed is zo klein dat een laptop alle sleutels kan proberen. Echte ML-KEM is veel groter, en echte apps gebruiken het om een sleutel af te spreken en versleutelen de tekst daarna met AES. Ook zijn handtekeningen nodig om te bewijzen dat de publieke sleutel echt van Bob is.", "8. Is het rooster zelf veilig?", "De nieuwe NIST-standaarden <b>ML-KEM</b> (sleutel afspreken) en <b>ML-DSA</b> (handtekeningen) zijn gebouwd op roosters met extra structuur. Op 30 november 2026 <a>publiceerde Anthropic theoretische artikelen</a>, gevonden door een niet-uitgebracht Claude-model, over een snellere kwantumaanval op bepaalde gestructureerde roosterproblemen. Die is niet praktisch tegen de gestandaardiseerde parameters, en een expertgroep adviseert door te gaan met migreren, hybrides te gebruiken en algoritmes makkelijk verwisselbaar te maken. Of de aanval verbeterd kan worden, noemt de groep een open vraag.", "Ter info: deze pagina is geschreven met Claude, gemaakt door Anthropic.", "Test jezelf", "Waarom nu handelen als er nog geen kwantumcomputer is?", "Huidige versleuteling wordt na verloop van tijd trager", "Vandaag opgenomen gegevens kunnen later ontsleuteld worden", "Roosters verlopen in 2030", "Wat maakt LWE moeilijk?", "De getallen zijn geheime priemgetallen", "Het algoritme wordt verborgen gehouden", "Kleine willekeurige fouten verbergen het geheim", "Door naar deel 2", "1. Van idee naar API", "ML-KEM is een <b>Key Encapsulation Mechanism</b>. Het versleutelt je data niet. Het geeft beide kanten hetzelfde geheim van 32 bytes, dat je gebruikt met een symmetrisch algoritme zoals AES-256-GCM.", "Publieke sleutel heen, ciphertext terug, hetzelfde geheim aan beide kanten.", "2. Speelgoed-LWE in C#", "De klokdemo uit deel 1. Alleen om te leren: breng nooit je eigen cryptografie in productie.", "Met 8 rijen en een fout van hooguit 2 is de totale ruis maximaal 16, onder de grens van ongeveer 24. Dit speelgoed ontsleutelt dus altijd goed. ML-KEM doet dezelfde dans met polynomen van graad 256 (<code>Module-LWE</code>), modulus 3329, compressie en controles op manipulatie.", "3. ML-KEM in .NET 10", "Ingebouwd in <code>System.Security.Cryptography</code>. Vereist Windows met PQC-ondersteuning in CNG, of Linux met OpenSSL 3.5+. macOS wordt niet ondersteund in .NET 10 (gebruik een container). Controleer altijd <code>IsSupported</code>. Sommige onderdelen zijn nog experimenteel.", "Dit toont de bouwsteen. Het bewijst niet wie de publieke sleutel stuurde. Gebruik voor netwerkverkeer TLS 1.3 met een hybride groep zoals <code>X25519MLKEM768</code> van je besturingssysteem of platform, in plaats van zelf een protocol te bouwen. CNSA 2.0 zelf mikt op ML-KEM-1024.", "4. Handtekeningen met ML-DSA", "5. De prijs: meer bytes", "Controleer databasekolommen, limieten voor HTTP-headers, certificaten en pakketgroottes.", "Grootte in bytes van publieke sleutel plus ciphertext of handtekening.", "6. Je migratiechecklist", "<b>Inventariseer:</b> zoek in je code naar <code>RSA</code>, <code>ECDsa</code>, <code>ECDiffieHellman</code>, JWT-algoritmes, certificaten en SSH-sleutels.", "<b>Prioriteer</b> eerst langlevende geheimen en sleuteluitwisseling, daarna handtekeningen en vertrouwensankers.", "<b>Blijf verwisselbaar:</b> zet cryptografie achter een interface en sla een algoritme-id en versie op bij de data.", "<b>Upgrade</b> naar TLS 1.3 en .NET 10; test platformondersteuning in CI en productie.", "<b>Behoud</b> AES-256 en SHA-384; ze horen bij CNSA 2.0.", "=", "Wat levert Encapsulate op?", "Een ciphertext en een gedeeld geheim", "Een versleutelde kopie van je bestand", "Een digitale handtekening", "Terug naar deel 1", "Cijfers over tijdlijnen en schattingen: <a>CNSA 2.0-gids</a>, <a>Shor-schattingen</a>. Dit vakgebied verandert snel."], "de": ["Verschlüsselung, die sich in einem Gitter versteckt", "Ein zweiteiliger Kurs über Post-Quanten-Kryptografie. Teil 1 braucht keine Programmiererfahrung. Teil 2 richtet sich an .NET- und C#-Entwickler. Stand: 5. Dezember 2026.", "Teil 1 · Die Idee", "Teil 2 · C# und .NET", "1. Schlösser, die jeder zudrücken kann", "Beim Online-Banking vereinbaren dein Browser und die Bank ein Geheimnis über ein öffentliches Netz. <b>Public-Key-Kryptografie</b> macht das möglich. Stell dir ein offenes Vorhängeschloss vor: Jeder kann es zudrücken, nur der Besitzer hat den Schlüssel zum Öffnen.", "Die heutigen Schlösser (RSA und elliptische Kurven) beruhen auf Matherätseln, die leicht zu stellen und sehr schwer umzukehren sind, etwa die zwei Primzahlen hinter einem riesigen Produkt zu finden.", "Alices Nachricht reist verschlossen. Eve kann sie kopieren, aber nicht öffnen. Noch nicht.", "2. Warum der heutige Ansatz unter Druck steht", "Quantencomputer", "Ein großer, stabiler Quantencomputer mit dem <b>Shor-Algorithmus</b> würde die Rätsel hinter RSA und elliptischen Kurven lösen. Eine solche Maschine gibt es heute nicht, doch die veröffentlichten Schätzungen zur nötigen Größe sinken: von etwa 20 Millionen Qubits für RSA-2048 (2021) auf unter 1 Million (2025), neuere Entwürfe nennen weit weniger.", "Heute sammeln, später entschlüsseln", "Ein Angreifer kann heute verschlüsselten Verkehr aufzeichnen und ihn Jahre später öffnen. Alles, was lange geheim bleiben muss (Patientenakten, Staatsgeheimnisse, Verträge), ist schon jetzt gefährdet.", "Jahr", "Das Jahr der Entschlüsselung (2035) ist ein erfundenes Beispiel.", "Die NSA-Meldungen", "Die US-amerikanische National Security Agency veröffentlichte 2022 einen Fahrplan namens <b>CNSA 2.0</b>. Am <a>2. Dezember 2026</a> schlug sie Alarm und forderte Betreiber nationaler Sicherheitssysteme auf, <b>sofort</b> umzusteigen.", "Der neue Grund: führende KI-Firmen meldeten Entdeckungen, die einen Teil der heutigen Kryptografie betreffen. Welchen, sagte die NSA nicht.", "Gegner sammeln bereits verschlüsselte Daten.", "Erste Schritte: Inventar erstellen, Risiko bewerten, das Dringendste beheben.", "<b>Ruhe bewahren und Fakten von Vermutungen trennen.</b> Laut CISA stellen die Fortschritte <a>keine unmittelbare, weit verbreitete Bedrohung</a> dar. Manche Fachleute wie <a>Filippo Valsorda</a> lesen die Warnung als Hinweis, dass 256-Bit-Kurven geschwächt sind. Das ist ihre Deutung, keine Aussage der NSA.", "Wann", "Meilenstein", "Aug. 2024", "NIST veröffentlicht die ersten Post-Quanten-Standards (ML-KEM, ML-DSA, SLH-DSA)", "2. Dez. 2026", "NSA: jetzt umsteigen", "2027", "Neue US-Beschaffungen für die nationale Sicherheit müssen CNSA 2.0 unterstützen", "2030–2033", "CNSA 2.0 wird je Kategorie ausschließlich vorgeschrieben", "2035", "Zieljahr der gesamten US-Regierung; NIST will RSA und elliptische Kurven dann verbieten", "3. Was ist ein Gitter (Lattice)?", "Ein Gitter ist ein endloses, regelmäßiges Punktmuster. Man baut es aus zwei Pfeilen (einer <b>Basis</b>): Man geht eine ganze Zahl von Schritten entlang jedes Pfeils. Dieselben Punkte lassen sich mit kurzen, ordentlichen oder langen, schiefen Pfeilen beschreiben.", "Gute Basis (privat)", "Schlechte Basis (öffentlich)", "Tippe, um ein Ziel zu setzen.", "<b>Das Rätsel:</b> Finde den Gitterpunkt, der dem Ziel am nächsten liegt. Die Skizze nutzt ein einfaches Rezept: das Ziel in den zwei Pfeilen ausdrücken und auf ganze Schritte runden. Mit den guten Pfeilen klappt das. Mit den schlechten landet man oft weit entfernt. In 2 Dimensionen kann man noch hinschauen. Echte Systeme nutzen Hunderte Dimensionen, in denen für die Standardparameter keine effiziente Methode öffentlich bekannt ist, auch nicht mit Quantencomputer.", "4. Rauschen hinzufügen: Learning With Errors", "Stell dir eine Liste von Rechnungen mit einer geheimen Zahl vor. Bei exakten Ergebnissen verrät Schulalgebra das Geheimnis. Addiert man zu jedem Ergebnis einen kleinen Zufallsfehler, wird es sehr schwer. Das ist <b>Learning With Errors (LWE)</b>, eng verwandt mit der Suche nach nahen Gitterpunkten.", "Rauschen", "Punkte sind öffentliche Daten. Die gestrichelte Linie ist das Geheimnis.", "5. Probier es: sende ein geheimes Bit", "Das ist eine echte, winzige Version des Verfahrens. Alle Zahlen liegen auf einer Uhr mit 97 Positionen. Eine <b>0</b> wird oben gesendet, eine <b>1</b> unten. Das Rauschen verwischt den Wert; der geheime Schlüssel entfernt alles außer dieser Unschärfe.", "0 senden", "1 senden", "Rauschen", "Mehr Rauschen lässt die Entschlüsselung scheitern. Echte Parameter sind so gewählt, dass das praktisch nie passiert. Ein Geheimnis aus vier Zahlen ist Spielzeug: Jeder kann es knacken.", "6. Ein geheimes Gespräch", "Alice stellt Bob eine Frage. Eve sieht alles auf der Leitung. Jeder Buchstabe wird zu 8 Bits, und jedes Bit wird wie auf der Uhr oben verschlossen. Drücke <b>Weiter</b>, um zu folgen.", "Zurück", "Weiter", "Neue Schlüssel", "Warum Eve nichts lesen kann", "Eve sieht nur öffentliche Schlüssel und lange Zahlenfolgen, die zufällig wirken.", "Derselbe Buchstabe ergibt jedes Mal andere Zahlen, weil Alice und Bob für jedes Bit zufällige Zeilen wählen.", "Zum Öffnen braucht sie den geheimen Schlüssel. Er verlässt nie den Besitzer. Ihn aus dem öffentlichen Schlüssel abzuleiten heißt, die verrauschten Rechnungen aus Abschnitt 4 zu lösen.", "Dieses Spielzeug ist so klein, dass ein Laptop alle Schlüssel durchprobieren kann. Echtes ML-KEM ist viel größer, und echte Apps vereinbaren damit einen Schlüssel und verschlüsseln den Text dann mit AES. Zudem braucht es Signaturen als Beweis, dass der öffentliche Schlüssel wirklich Bob gehört.", "8. Ist das Gitter selbst sicher?", "Die neuen NIST-Standards <b>ML-KEM</b> (Schlüsselvereinbarung) und <b>ML-DSA</b> (Signaturen) bauen auf Gittern mit zusätzlicher Struktur auf. Am 30. November 2026 <a>veröffentlichte Anthropic theoretische Arbeiten</a>, gefunden von einem unveröffentlichten Claude-Modell, über einen schnelleren Quantenangriff auf bestimmte strukturierte Gitterprobleme. Er ist gegen die standardisierten Parameter nicht praktikabel, und eine Expertengruppe rät, weiter zu migrieren, Hybride zu nutzen und Algorithmen leicht austauschbar zu machen. Ob sich der Angriff verbessern lässt, nennt sie eine offene Frage.", "Hinweis: Diese Seite wurde mit Claude geschrieben, entwickelt von Anthropic.", "Teste dich", "Warum handeln, bevor es einen Quantencomputer gibt?", "Heutige Verschlüsselung wird mit der Zeit langsamer", "Heute aufgezeichnete Daten können später entschlüsselt werden", "Gitter laufen 2030 ab", "Was macht LWE schwer?", "Die Zahlen sind geheime Primzahlen", "Der Algorithmus wird geheim gehalten", "Kleine Zufallsfehler verbergen das Geheimnis", "Weiter zu Teil 2", "1. Von der Idee zur API", "ML-KEM ist ein <b>Key Encapsulation Mechanism</b>. Es verschlüsselt nicht deine Daten. Es gibt beiden Seiten dasselbe 32-Byte-Geheimnis, das du mit einer symmetrischen Chiffre wie AES-256-GCM nutzt.", "Öffentlicher Schlüssel hin, Ciphertext zurück, dasselbe Geheimnis auf beiden Seiten.", "2. Spielzeug-LWE in C#", "Die Uhr-Demo aus Teil 1. Nur zum Lernen: Setze nie eigene Kryptografie produktiv ein.", "Bei 8 Zeilen und einem Fehler von höchstens 2 ist das Gesamtrauschen maximal 16, unter der Grenze von etwa 24. Dieses Spielzeug entschlüsselt also immer richtig. ML-KEM macht dasselbe mit Polynomen vom Grad 256 (<code>Module-LWE</code>), Modul 3329, Kompression und Prüfungen gegen Manipulation.", "3. ML-KEM in .NET 10", "Eingebaut in <code>System.Security.Cryptography</code>. Benötigt Windows mit PQC-Unterstützung in CNG oder Linux mit OpenSSL 3.5+. macOS wird in .NET 10 nicht unterstützt (Container nutzen). Prüfe immer <code>IsSupported</code>. Einige Member sind noch experimentell.", "Das zeigt nur den Baustein. Er beweist nicht, wer den öffentlichen Schlüssel gesendet hat. Nutze für Netzwerkverkehr TLS 1.3 mit einer hybriden Gruppe wie <code>X25519MLKEM768</code> aus Betriebssystem oder Plattform, statt selbst ein Protokoll zu bauen. CNSA 2.0 selbst zielt auf ML-KEM-1024.", "4. Signaturen mit ML-DSA", "5. Der Preis: mehr Bytes", "Prüfe Datenbankspalten, Limits für HTTP-Header, Zertifikate und Paketgrößen.", "Größe in Bytes: öffentlicher Schlüssel plus Ciphertext oder Signatur.", "6. Deine Migrations-Checkliste", "<b>Inventar:</b> Suche im Code nach <code>RSA</code>, <code>ECDsa</code>, <code>ECDiffieHellman</code>, JWT-Algorithmen, Zertifikaten und SSH-Schlüsseln.", "<b>Priorisiere</b> zuerst langlebige Geheimnisse und Schlüsselaustausch, dann Signaturen und Vertrauensanker.", "<b>Bleib austauschbar:</b> Kapsle Kryptografie hinter einem Interface und speichere Algorithmus-ID und Version bei den Daten.", "<b>Aktualisiere</b> auf TLS 1.3 und .NET 10; teste die Plattformunterstützung in CI und Produktion.", "<b>Behalte</b> AES-256 und SHA-384; sie gehören zu CNSA 2.0.", "=", "Was liefert Encapsulate?", "Einen Ciphertext und ein gemeinsames Geheimnis", "Eine verschlüsselte Kopie deiner Datei", "Eine digitale Signatur", "Zurück zu Teil 1", "Zahlen zu Zeitplänen und Schätzungen: <a>CNSA-2.0-Leitfaden</a>, <a>Shor-Schätzungen</a>. Das Gebiet ändert sich schnell."]};
+const WORDS={"nl": {"Alice": "Alice", "Bank": "Bank", "Eve (listening)": "Eve (luistert mee)", "locked with the bank's public padlock": "op slot met het publieke hangslot van de bank", "Attacker's storage": "Opslag van de aanvaller", "Quantum computer arrives: old recordings open": "Kwantumcomputer: oude opnames gaan open", "Recorded, still unreadable. Waiting...": "Opgenomen, nog onleesbaar. Wachten...", "Recipe found the closest point": "Recept vond het dichtstbijzijnde punt", "Recipe missed: off by": "Recept zat mis: afstand", "best": "beste", "No noise: the secret is obvious": "Geen ruis: het geheim is zichtbaar", "Some noise": "Wat ruis", "Lots of noise: the pattern fades": "Veel ruis: het patroon vervaagt", "zone 0": "zone 0", "zone 1": "zone 1", "value": "waarde", "public key": "publieke sleutel", "ciphertext": "ciphertext", "secret 🔑": "geheim 🔑", "identical, never sent": "identiek, nooit verstuurd", "1. Alice sends her public key": "1. Alice stuurt haar publieke sleutel", "2. Bob encapsulates and replies": "2. Bob kapselt in en antwoordt", "3. Both hold the same 32 bytes": "3. Beiden hebben dezelfde 32 bytes", "X25519 key exchange": "X25519 sleuteluitwisseling", "RSA-2048 signature": "RSA-2048 handtekening", "🔑 secret + public": "🔑 geheim + publiek", "🔒 locked for Bob": "🔒 op slot voor Bob", "??? unreadable": "??? onleesbaar", "Sent": "Verstuurd", "read": "gelezen", "failed": "mislukt", "Step": "Stap", "of": "van", "What is the answer to everything?": "Wat is het antwoord op alles?", "Bob and Alice each make a key pair": "Bob en Alice maken elk een sleutelpaar", "Each keeps a secret key and publishes a public key.": "Ieder houdt een geheime sleutel en publiceert een publieke.", "Alice locks her question": "Alice doet haar vraag op slot", "She types it and encrypts it with Bob's public key.": "Ze typt hem en versleutelt met Bobs publieke sleutel.", "The question travels, Eve copies it": "De vraag reist, Eve kopieert hem", "Eve tries a guessed key and gets nonsense.": "Eve probeert een gegokte sleutel en krijgt onzin.", "Bob unlocks it": "Bob opent hem", "Only Bob's secret key removes everything but the small noise.": "Alleen Bobs geheime sleutel haalt alles weg op wat ruis na.", "Bob locks his answer": "Bob doet zijn antwoord op slot", "He uses Alice's public key, and the reply travels back.": "Hij gebruikt Alice' publieke sleutel en het antwoord reist terug.", "Alice unlocks the answer": "Alice opent het antwoord", "Only Alice's secret key opens it.": "Alleen Alice' geheime sleutel opent het.", "Bob public": "Bob publiek", "Alice public": "Alice publiek", "Plain": "Leesbaar", "Locked": "Op slot", "Eve sees": "Eve ziet", "Eve reads": "Eve leest", "Bob secret": "Bob geheim", "Bob reads": "Bob leest", "Alice secret": "Alice geheim", "Alice reads": "Alice leest"}, "de": {"Alice": "Alice", "Bank": "Bank", "Eve (listening)": "Eve (lauscht)", "locked with the bank's public padlock": "mit dem öffentlichen Schloss der Bank gesichert", "Attacker's storage": "Speicher des Angreifers", "Quantum computer arrives: old recordings open": "Quantencomputer: alte Aufnahmen öffnen sich", "Recorded, still unreadable. Waiting...": "Aufgezeichnet, noch unlesbar. Warten...", "Recipe found the closest point": "Rezept fand den nächsten Punkt", "Recipe missed: off by": "Rezept daneben: Abstand", "best": "bester", "No noise: the secret is obvious": "Kein Rauschen: Geheimnis offensichtlich", "Some noise": "Etwas Rauschen", "Lots of noise: the pattern fades": "Viel Rauschen: Muster verschwimmt", "zone 0": "Zone 0", "zone 1": "Zone 1", "value": "Wert", "public key": "öffentl. Schlüssel", "ciphertext": "Ciphertext", "secret 🔑": "Geheimnis 🔑", "identical, never sent": "identisch, nie gesendet", "1. Alice sends her public key": "1. Alice sendet ihren öffentlichen Schlüssel", "2. Bob encapsulates and replies": "2. Bob kapselt ein und antwortet", "3. Both hold the same 32 bytes": "3. Beide haben dieselben 32 Bytes", "X25519 key exchange": "X25519 Schlüsselaustausch", "RSA-2048 signature": "RSA-2048 Signatur", "🔑 secret + public": "🔑 geheim + öffentl.", "🔒 locked for Bob": "🔒 für Bob gesichert", "??? unreadable": "??? unlesbar", "Sent": "Gesendet", "read": "gelesen", "failed": "fehlgeschlagen", "Step": "Schritt", "of": "von", "What is the answer to everything?": "Was ist die Antwort auf alles?", "Bob and Alice each make a key pair": "Bob und Alice erzeugen je ein Schlüsselpaar", "Each keeps a secret key and publishes a public key.": "Jeder behält einen geheimen und veröffentlicht einen öffentlichen Schlüssel.", "Alice locks her question": "Alice verschließt ihre Frage", "She types it and encrypts it with Bob's public key.": "Sie tippt sie und verschlüsselt mit Bobs öffentlichem Schlüssel.", "The question travels, Eve copies it": "Die Frage reist, Eve kopiert sie", "Eve tries a guessed key and gets nonsense.": "Eve probiert einen geratenen Schlüssel und erhält Unsinn.", "Bob unlocks it": "Bob öffnet sie", "Only Bob's secret key removes everything but the small noise.": "Nur Bobs geheimer Schlüssel entfernt alles bis auf etwas Rauschen.", "Bob locks his answer": "Bob verschließt seine Antwort", "He uses Alice's public key, and the reply travels back.": "Er nutzt Alices öffentlichen Schlüssel, die Antwort reist zurück.", "Alice unlocks the answer": "Alice öffnet die Antwort", "Only Alice's secret key opens it.": "Nur Alices geheimer Schlüssel öffnet sie.", "Bob public": "Bob öffentlich", "Alice public": "Alice öffentlich", "Plain": "Klartext", "Locked": "Verschlossen", "Eve sees": "Eve sieht", "Eve reads": "Eve liest", "Bob secret": "Bob geheim", "Bob reads": "Bob liest", "Alice secret": "Alice geheim", "Alice reads": "Alice liest"}};
+let lang='en';const L=s=>(WORDS[lang]||{})[s]||s;
+const els=[...document.querySelectorAll('h1,h2,h3,header p,main p:not(#cinfo p):not(:has([data-go])),li,th,td,label,button:not([role=tab]):not(.fl):not(#cinfo button),[role=tab],.ctl span.mut,div.ctl.mut,footer')].filter(e=>!e.closest('#vsec')),EN=els.map(e=>e.innerHTML);
+function setLang(l){lang=PAGE[l]?l:'en';document.documentElement.lang=lang;document.querySelectorAll('.fl').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
+ els.forEach((e,i)=>{let h=EN[i];const t=PAGE[lang]&&PAGE[lang][i];if(t&&t!=='='){const a=EN[i].match(/<a [^>]*>/g)||[];let k=0;h=t.replace(/<a>/g,()=>a[k++])}e.innerHTML=h});
+ $('res').textContent='';newChat();vNew();try{localStorage.setItem('lang',lang)}catch(e){}}
+
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function make(id,h,draw,extra){const el=$(id);new p5(p=>{
+ const W=()=>el.clientWidth||Math.min(innerWidth-38,782);
+ p.setup=()=>{p.createCanvas(W(),h);p.textFont('IBM Plex Sans');p.frameRate(30);extra&&extra(p);
+  new IntersectionObserver(e=>{if(e[0].isIntersecting){if(el.clientWidth&&el.clientWidth!==p.width)p.resizeCanvas(el.clientWidth,h);still?p.redraw():p.loop()}else p.noLoop()}).observe(el);
+  if(still){p.noLoop();el.parentNode.addEventListener('input',()=>p.redraw());el.parentNode.addEventListener('click',()=>p.redraw())}};
+ p.draw=()=>{p.background(C.bg);draw(p,still?2.2:p.millis()/1000)};
+ p.windowResized=()=>{if(el.clientWidth)p.resizeCanvas(el.clientWidth,h)};
+ sketches.push(p)},el)}
+function txt(p,s,x,y,c=C.ink,sz=13,a='center'){p.noStroke();p.fill(c);s=L(s);p.textSize(sz);if(p.textWidth(s)>p.width-12)p.textSize(sz*(p.width-12)/p.textWidth(s));p.textAlign(a==='left'?p.LEFT:p.CENTER,p.CENTER);p.text(s,x,y)}
+function arrow(p,x,y,X,Y,c){p.stroke(c);p.strokeWeight(3);p.line(x,y,X,Y);const a=Math.atan2(Y-y,X-x);p.noStroke();p.fill(c);p.triangle(X,Y,X-11*Math.cos(a-.4),Y-11*Math.sin(a-.4),X-11*Math.cos(a+.4),Y-11*Math.sin(a+.4))}
+function lock(p,x,y,c,open){p.noFill();p.stroke(c);p.strokeWeight(4);p.arc(x+(open?9:0),y-9,18,22,p.PI,p.TWO_PI);p.noStroke();p.fill(c);p.rect(x-14,y-9,28,22,5)}
+function person(p,x,y,n,c){p.noStroke();p.fill(c);p.circle(x,y-18,22);p.arc(x,y+16,44,40,p.PI,p.TWO_PI);txt(p,n,x,y+32)}
+
+make('s-lock',300,(p,t)=>{const w=p.width,u=(t/5)%1,x=60+(w-120)*u;
+ p.stroke(C.line);p.strokeWeight(2);p.line(60,120,w-60,120);
+ person(p,44,120,'Alice',C.cyan);person(p,w-44,120,'Bank',C.amber);
+ p.stroke(C.rose);p.drawingContext.setLineDash([4,6]);p.line(x,142,w/2,215);p.drawingContext.setLineDash([]);
+ person(p,w/2,235,'Eve (listening)',C.rose);
+ p.noStroke();p.fill(C.ink);p.rect(x-24,106,48,30,5);lock(p,x,118,C.amber,false);
+ txt(p,'locked with the bank\'s public padlock',w/2,45,C.mut)});
+
+make('s-harvest',300,(p,t)=>{const w=p.width,y=+$('year').value,open=y>=2035;$('yl').textContent=y;
+ txt(p,'Attacker\'s storage',w/2,28,C.mut);
+ const cols=Math.max(4,Math.floor((w-40)/62)),n=cols*3;
+ for(let i=0;i<n;i++){const cx=w/2+(i%cols-(cols-1)/2)*62,cy=80+Math.floor(i/cols)*62;
+  const shown=i<Math.min(n,3+(y-2026)*3);p.stroke(shown?(open?C.rose:C.cyan):C.line);p.strokeWeight(1.5);p.fill(shown?'#17294c':C.bg);p.rect(cx-25,cy-25,50,50,8);
+  if(shown)lock(p,cx,cy+2+(still?0:Math.sin(t*2+i)*1.5),open?C.rose:C.cyan,open)}
+ txt(p,open?'Quantum computer arrives: old recordings open':'Recorded, still unreadable. Waiting...',w/2,272,open?C.rose:C.ink,w<500?12:14)});
+
+let mode='good',target=[.68,.3];
+make('s-lat',380,(p,t)=>{const w=p.width,h=380,ox=w/2,oy=h/2,g=[[52,8],[-9,48]];
+ const add=(a,b)=>[a*g[0][0]+b*g[1][0],a*g[0][1]+b*g[1][1]];
+ const B=mode==='good'?g:[add(3,2),add(4,3)];
+ const pts=[];for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){const q=add(i,j);pts.push([ox+q[0],oy+q[1]])}
+ p.noStroke();pts.forEach((q,i)=>{p.fill(92,208,232,35);p.circle(q[0],q[1],11+(still?0:Math.sin(t*1.5+q[0]/60)*3));p.fill(C.cyan);p.circle(q[0],q[1],4.5)});
+ const col=mode==='good'?C.amber:C.rose;B.forEach(v=>arrow(p,ox,oy,ox+v[0],oy+v[1],col));
+ const T=[target[0]*w,target[1]*h],d=[T[0]-ox,T[1]-oy],det=B[0][0]*B[1][1]-B[1][0]*B[0][1];
+ const a=Math.round((d[0]*B[1][1]-B[1][0]*d[1])/det),b=Math.round((B[0][0]*d[1]-d[0]*B[0][1])/det);
+ const G=[ox+a*B[0][0]+b*B[1][0],oy+a*B[0][1]+b*B[1][1]];
+ const best=pts.reduce((m,q)=>p.dist(...q,...T)<p.dist(...m,...T)?q:m);
+ p.stroke(C.ink);p.strokeWeight(1.5);p.line(...T,...G);p.noFill();p.stroke(C.ink);p.circle(...best,22);p.stroke(col);p.strokeWeight(3);p.circle(...G,15);
+ p.noStroke();p.fill(C.ink);p.circle(...T,10);
+ const ok=p.dist(...G,...best)<1;p.fill(11,20,38,230);p.rect(8,h-38,w-16,30,7);
+ txt(p,ok?'Recipe found the closest point':L('Recipe missed: off by')+' '+Math.round(p.dist(...G,...T))+' ('+L('best')+' '+Math.round(p.dist(...best,...T))+')',w/2,h-23,ok?C.amber:C.rose,13)},
+ p=>{p.canvas.style.cursor='crosshair';p.canvas.addEventListener('click',e=>{const r=p.canvas.getBoundingClientRect();target=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]})});
+['good','bad'].forEach(m=>$(m).onclick=()=>{mode=m;$('good').classList.toggle('on',m==='good');$('bad').classList.toggle('on',m==='bad')});
+
+const jit=[...Array(34)].map((_,i)=>Math.sin(i*91.7)*Math.cos(i*47.3)*2);
+make('s-noise',300,p=>{const w=p.width,n=+$('nz').value;const f=u=>250-u*200;
+ p.stroke(C.line);p.strokeWeight(1);for(let i=0;i<=8;i++){p.line(30+i*(w-60)/8,30,30+i*(w-60)/8,270)}
+ p.stroke(C.amber);p.strokeWeight(2);p.drawingContext.setLineDash([7,6]);p.line(30,f(0),w-30,f(1));p.drawingContext.setLineDash([]);
+ jit.forEach((j,i)=>{const u=i/33,x=30+u*(w-60),y=f(u)+j*n*2.5;p.stroke(C.rose);p.strokeWeight(1);p.line(x,f(u),x,y);p.noStroke();p.fill(C.cyan);p.circle(x,y,8)});
+ txt(p,n==0?'No noise: the secret is obvious':n<12?'Some noise':'Lots of noise: the pattern fades',w/2,286,C.mut)});
+
+const Q=97,R=(a,b)=>a+Math.floor(Math.random()*(b-a)),md=x=>((x%Q)+Q)%Q;let last={bit:1,d:50,out:1};
+function send(bit){const E=+$('en').value,s=[...Array(4)].map(()=>R(0,Q)),u=[0,0,0,0];let v=bit*48;
+ for(let r=0;r<8;r++){const a=[...Array(4)].map(()=>R(0,Q)),b=a.reduce((t,x,i)=>t+x*s[i],0)+R(-E,E+1);if(Math.random()<.5){a.forEach((x,i)=>u[i]=md(u[i]+x));v+=b}}
+ const d=md(v-u.reduce((t,x,i)=>t+x*s[i],0)),out=d>24&&d<73?1:0;last={bit,d,out};
+ $('res').textContent=L('Sent')+' '+bit+', '+L('read')+' '+out+(out===bit?' ✓':' ✗ '+L('failed'))}
+$('b0').onclick=()=>send(0);$('b1').onclick=()=>send(1);
+const ASK='What is the answer to everything?',ANS='42';
+const dot=(a,s)=>a.reduce((t,x,i)=>t+x*s[i],0);
+function keys(){const s=[...Array(4)].map(()=>R(0,Q)),pub=[...Array(8)].map(()=>{const a=[...Array(4)].map(()=>R(0,Q));return{a,b:md(dot(a,s)+R(-2,3))}});return{s,pub}}
+function enc(text,pub){return[...text].flatMap(ch=>[...ch.charCodeAt(0).toString(2).padStart(8,'0')].map(bit=>{const u=[0,0,0,0];let v=+bit*48;pub.forEach(r=>{if(Math.random()<.5){r.a.forEach((x,i)=>u[i]=md(u[i]+x));v+=r.b}});return{u,v:md(v)}}))}
+function dec(c,s){const bits=c.map(x=>{const d=md(x.v-dot(x.u,s));return d>24&&d<73?1:0}).join('');return bits.match(/.{8}/g).map(b=>{const n=parseInt(b,2);return n>31&&n<127?String.fromCharCode(n):'¿'}).join('')}
+let chat,step=0;
+function newChat(){const bob=keys(),alice=keys(),q=enc(L(ASK),bob.pub),a=enc(ANS,alice.pub),eve=keys().s;chat={bob,alice,q,a,qr:dec(q,bob.s),ar:dec(a,alice.s),eq:dec(q,eve),ea:dec(a,eve),eve};step=0;info()}
+const nums=c=>c.slice(0,6).map(x=>'['+x.u.join(',')+' | '+x.v+']').join(' ')+' …';
+const key=k=>k.pub.slice(0,3).map(r=>'['+r.a.join(',')+' | '+r.b+']').join(' ')+' …';
+const STEPS=[
+ ['Bob and Alice each make a key pair','Each keeps a secret key and publishes a public key.',()=>L('Bob public')+': '+key(chat.bob)+'\n'+L('Alice public')+': '+key(chat.alice)],
+ ['Alice locks her question',"She types it and encrypts it with Bob's public key.",()=>L('Plain')+': '+L(ASK)+'\n'+L('Locked')+' ('+chat.q.length+' bits): '+nums(chat.q)],
+ ['The question travels, Eve copies it','Eve tries a guessed key and gets nonsense.',()=>L('Eve sees')+': '+nums(chat.q)+'\n'+L('Eve reads')+': '+chat.eq],
+ ['Bob unlocks it',"Only Bob's secret key removes everything but the small noise.",()=>L('Bob secret')+': ['+chat.bob.s+']\n'+L('Bob reads')+': '+chat.qr],
+ ['Bob locks his answer',"He uses Alice's public key, and the reply travels back.",()=>L('Plain')+': '+ANS+'\n'+L('Eve sees')+': '+nums(chat.a)+'\n'+L('Eve reads')+': '+chat.ea],
+ ['Alice unlocks the answer',"Only Alice's secret key opens it.",()=>L('Alice secret')+': ['+chat.alice.s+']\n'+L('Alice reads')+': '+chat.ar]];
+function info(){const x=STEPS[step],el=$('cinfo');$('cstep').textContent=L('Step')+' '+(step+1)+' '+L('of')+' '+STEPS.length;el.innerHTML='<p><b></b><br><span></span></p><pre style="white-space:pre-wrap;word-break:break-word"></pre>';el.querySelector('b').textContent=L(x[0]);el.querySelector('span').textContent=L(x[1]);el.querySelector('pre').textContent=x[2]();$('cprev').disabled=step==0;$('cnext').disabled=step==STEPS.length-1;sketches.forEach(p=>p.redraw())}
+$('cprev').onclick=()=>{step--;info()};$('cnext').onclick=()=>{step++;info()};$('cnew').onclick=newChat;newChat();
+make('s-chat',300,(p,t)=>{const w=p.width,u=still?.5:(t/3)%1;
+ person(p,44,90,'Alice',C.cyan);person(p,w-44,90,'Bob',C.amber);person(p,w/2,235,'Eve',C.rose);
+ p.stroke(C.line);p.strokeWeight(2);p.line(80,90,w-80,90);
+ const bubble=(x,y,s,c)=>{s=L(s);p.textSize(12);const bw=Math.min(w-16,p.textWidth(s)+22);x=p.constrain(x,bw/2+8,w-bw/2-8);p.noStroke();p.fill(c);p.rect(x-bw/2,y-15,bw,30,9);txt(p,s,x,y,'#0b1426',12)};
+ const gib=()=>{const c=step<4?chat.q:chat.a,i=Math.floor(t*4)%c.length;return c[i].u.join(' ')+' | '+c[i].v};
+ if(step==0){bubble(60,158,'\u{1F511} secret + public',C.cyan);bubble(w-60,158,'\u{1F511} secret + public',C.amber)}
+ if(step==1){bubble(0,30,L(ASK),C.cyan);bubble(0,158,'\u{1F512} locked for Bob',C.ink)}
+ if(step==2||step==4){const x=p.lerp(110,w-110,step==2?u:1-u);bubble(x,50,'\u{1F512} '+gib(),C.ink);p.stroke(C.rose);p.drawingContext.setLineDash([4,6]);p.line(w/2,90,w/2,200);p.drawingContext.setLineDash([]);bubble(w/2,160,'??? unreadable',C.rose)}
+ if(step==3)bubble(w,30,L(ASK),C.amber);
+ if(step==5)bubble(0,30,'Bob: '+ANS,C.cyan);
+});
+let hand=0;
+make('s-clock',320,p=>{const cx=p.width/2,cy=160,r=115;const goal=last.d/Q*p.TWO_PI;hand=still?goal:hand+(Math.atan2(Math.sin(goal-hand),Math.cos(goal-hand)))*.15;
+ p.noStroke();p.fill('#173a52');p.arc(cx,cy,r*2,r*2,-p.PI,0);p.fill('#46351c');p.arc(cx,cy,r*2,r*2,0,p.PI);p.fill(C.bg);p.circle(cx,cy,r*1.4);
+ for(let i=0;i<Q;i++){const a=i/Q*p.TWO_PI-p.HALF_PI;p.fill(C.mut);p.circle(cx+Math.cos(a)*r,cy+Math.sin(a)*r,2)}
+ arrow(p,cx,cy,cx+Math.sin(hand)*r*.95,cy-Math.cos(hand)*r*.95,last.out===last.bit?C.ink:C.rose);
+ txt(p,'zone 0',cx,20,C.cyan);txt(p,'zone 1',cx,300,C.amber);txt(p,L('value')+' '+last.d,cx,cy+26,C.mut)});
+
+make('s-kem',300,(p,t)=>{const w=p.width,c=(t/3)%3,s=Math.floor(c),u=c-s;
+ person(p,44,150,'Alice',C.cyan);person(p,w-44,150,'Bob',C.amber);
+ const packet=(x,y,l,col)=>{p.noStroke();p.fill(col);p.rect(x-48,y-15,96,30,8);txt(p,l,x,y,'#0b1426',12)};
+ p.stroke(C.line);p.strokeWeight(2);p.line(80,100,w-80,100);p.line(80,200,w-80,200);
+ if(s===0)packet(p.lerp(120,w-120,u),100,'public key',C.cyan);
+ if(s===1)packet(p.lerp(w-120,120,u),200,'ciphertext',C.amber);
+ if(s===2){packet(78,240,'secret 🔑',C.ink);packet(w-78,240,'secret 🔑',C.ink);txt(p,'identical, never sent',w/2,240,C.ink,w<500?11:13)}
+ txt(p,['1. Alice sends her public key','2. Bob encapsulates and replies','3. Both hold the same 32 bytes'][s],w/2,35,C.ink,15)});
+
+make('s-size',340,p=>{const w=p.width;const rows=[['X25519 key exchange',32,32,0],['RSA-2048 signature',256,256,0],['ML-KEM-768',1184,1088,1],['ML-KEM-1024',1568,1568,1],['ML-DSA-65',1952,3309,1],['ML-DSA-87',2592,4627,1]];
+ rows.forEach((r,i)=>{const y=18+i*54,k=(w-30)/7219,a=r[1]*k,b=r[2]*k;txt(p,L(r[0])+'  ·  '+r[1]+' + '+r[2],15,y,C.ink,13,'left');
+  p.noStroke();p.fill(r[3]?C.cyan:C.mut);p.rect(15,y+13,Math.max(a,2),16,3);p.fill(r[3]?C.amber:'#6a7899');p.rect(15+a+2,y+13,Math.max(b,2),16,3)})});
+
+function show(n){$('p1').hidden=n!=1;$('p2').hidden=n!=2;$('t1').setAttribute('aria-selected',n==1);$('t2').setAttribute('aria-selected',n==2);setTimeout(()=>sketches.forEach(p=>{p.windowResized();p.redraw()}),30)}
+function go(n){show(n);try{history.replaceState(null,'','#part-'+n)}catch(e){}scrollTo(0,0)}
+$('t1').onclick=()=>go(1);$('t2').onclick=()=>go(2);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+addEventListener('hashchange',()=>show(location.hash==='#part-2'?2:1));if(location.hash==='#part-2')show(2);
+document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{q.querySelectorAll('button').forEach(x=>x.className='');b.className=i==q.dataset.a?'ok':'no'}));
+const VT={"en": {"h": "7. The letter V, number by number", "p": "A computer stores <b>V</b> as the number 86, or 01010110 in bits. Each bit is locked separately. Step through it and tap any bit to see its real calculation.", "ch": "How hard is it to crack?", "cp": "Eve knows the public key and the locked V, but not the secret. In this toy she can simply try all 88,529,281 possible secrets. A guess is right when it explains all 8 public sums with an error of at most 2. Let her try, on your own device.", "dl": "Length of the secret", "real": "<b>The real thing:</b> ML-KEM-768 has a secret of 768 small numbers (each from −2 to 2): about 10<sup>537</sup> possibilities. At a billion billion guesses per second that takes about 10<sup>511</sup> years. Attackers use smarter lattice methods than guessing, but the best publicly known ones are still far out of reach: NIST rates this level comparable to breaking AES-192.", "prev": "Back", "next": "Next", "new": "New keys", "step": "Step", "of": "of", "crack": "Let Eve crack it", "busy": "Trying keys", "tried": "secrets tried", "found": "Cracked! Secret", "in_": "in", "sec": "seconds. Eve reads", "none": "No key found. Try new keys.", "poss": "possible secrets", "time": "Worst case on this device", "run": "run the crack first for your speed; assuming 30 million per second", "s1": "V becomes 8 bits", "s2": "Lock each bit", "s3": "Unlock each bit", "s4": "The bits form V again", "pk": "Public key (A | b)", "sk": "Secret key s", "rows": "Random rows added", "send": "Sent", "calc": "Remove the secret", "zero": "near 0 → bit 0", "one": "near 48 → bit 1", "locked": "locked", "secs": "seconds", "mins": "minutes", "hours": "hours", "days": "days", "years": "years"}, "nl": {"h": "7. De letter V, getal voor getal", "p": "Een computer bewaart <b>V</b> als het getal 86, in bits 01010110. Elke bit gaat apart op slot. Loop de stappen door en tik op een bit om de echte berekening te zien.", "ch": "Hoe moeilijk is kraken?", "cp": "Eve kent de publieke sleutel en de versleutelde V, maar niet het geheim. Bij dit speelgoed kan ze gewoon alle 88.529.281 mogelijke geheimen proberen. Een gok klopt als hij alle 8 publieke sommen verklaart met een fout van hooguit 2. Laat haar het proberen, op je eigen apparaat.", "dl": "Lengte van het geheim", "real": "<b>Het echte werk:</b> ML-KEM-768 heeft een geheim van 768 kleine getallen (elk van −2 tot 2): ongeveer 10<sup>537</sup> mogelijkheden. Met een triljoen gokken per seconde duurt dat ongeveer 10<sup>511</sup> jaar. Aanvallers gebruiken slimmere roostermethoden dan gokken, maar ook de beste publiek bekende zijn nog ver buiten bereik: NIST vergelijkt dit niveau met het kraken van AES-192.", "prev": "Terug", "next": "Volgende", "new": "Nieuwe sleutels", "step": "Stap", "of": "van", "crack": "Laat Eve kraken", "busy": "Sleutels proberen", "tried": "geheimen geprobeerd", "found": "Gekraakt! Geheim", "in_": "in", "sec": "seconden. Eve leest", "none": "Geen sleutel gevonden. Probeer nieuwe sleutels.", "poss": "mogelijke geheimen", "time": "Slechtste geval op dit apparaat", "run": "kraak eerst voor jouw snelheid; aanname 30 miljoen per seconde", "s1": "V wordt 8 bits", "s2": "Elke bit op slot", "s3": "Elke bit openen", "s4": "De bits vormen weer V", "pk": "Publieke sleutel (A | b)", "sk": "Geheime sleutel s", "rows": "Willekeurige rijen opgeteld", "send": "Verstuurd", "calc": "Haal het geheim eraf", "zero": "bij 0 → bit 0", "one": "bij 48 → bit 1", "locked": "op slot", "secs": "seconden", "mins": "minuten", "hours": "uur", "days": "dagen", "years": "jaar"}, "de": {"h": "7. Der Buchstabe V, Zahl für Zahl", "p": "Ein Computer speichert <b>V</b> als die Zahl 86, in Bits 01010110. Jedes Bit wird einzeln verschlossen. Gehe die Schritte durch und tippe auf ein Bit, um die echte Rechnung zu sehen.", "ch": "Wie schwer ist das Knacken?", "cp": "Eve kennt den öffentlichen Schlüssel und das verschlüsselte V, aber nicht das Geheimnis. Bei diesem Spielzeug kann sie einfach alle 88.529.281 möglichen Geheimnisse probieren. Ein Versuch stimmt, wenn er alle 8 öffentlichen Rechnungen mit höchstens Fehler 2 erklärt. Lass es sie versuchen, auf deinem Gerät.", "dl": "Länge des Geheimnisses", "real": "<b>In echt:</b> ML-KEM-768 hat ein Geheimnis aus 768 kleinen Zahlen (je von −2 bis 2): etwa 10<sup>537</sup> Möglichkeiten. Bei einer Trillion Versuchen pro Sekunde dauert das etwa 10<sup>511</sup> Jahre. Angreifer nutzen klügere Gittermethoden als Raten, doch auch die besten öffentlich bekannten sind weit außer Reichweite: NIST vergleicht diese Stufe mit dem Brechen von AES-192.", "prev": "Zurück", "next": "Weiter", "new": "Neue Schlüssel", "step": "Schritt", "of": "von", "crack": "Eve knacken lassen", "busy": "Schlüssel probieren", "tried": "Geheimnisse probiert", "found": "Geknackt! Geheimnis", "in_": "in", "sec": "Sekunden. Eve liest", "none": "Kein Schlüssel gefunden. Neue Schlüssel probieren.", "poss": "mögliche Geheimnisse", "time": "Schlimmster Fall auf diesem Gerät", "run": "zuerst knacken für dein Tempo; Annahme 30 Millionen pro Sekunde", "s1": "V wird zu 8 Bits", "s2": "Jedes Bit verschließen", "s3": "Jedes Bit öffnen", "s4": "Die Bits ergeben wieder V", "pk": "Öffentlicher Schlüssel (A | b)", "sk": "Geheimer Schlüssel s", "rows": "Zufällige Zeilen addiert", "send": "Gesendet", "calc": "Geheimnis entfernen", "zero": "nahe 0 → Bit 0", "one": "nahe 48 → Bit 1", "locked": "verschlossen", "secs": "Sekunden", "mins": "Minuten", "hours": "Stunden", "days": "Tage", "years": "Jahre"}};
+const BITS=[0,1,0,1,0,1,1,0];let vd,vs=0,vb=1,rate=0,run=0;
+const T=k=>VT[lang][k];
+function vNew(){const k=keys();const c=BITS.map(bit=>{let rows=[];while(!rows.length)rows=[0,1,2,3,4,5,6,7].filter(()=>Math.random()<.5);
+ const u=[0,1,2,3].map(i=>md(rows.reduce((t,r)=>t+k.pub[r].a[i],0))),v=md(rows.reduce((t,r)=>t+k.pub[r].b,0)+bit*48),d=md(v-dot(u,k.s));return{bit,rows,u,v,d,out:d>24&&d<73?1:0}});
+ vd={k,c};vs=0;run++;$('cbar').value=0;$('cout').textContent='';$('crack').disabled=false;vRender()}
+function vRender(){document.querySelectorAll('[data-v]').forEach(e=>e.innerHTML=T(e.dataset.v));
+ $('vprev').textContent=T('prev');$('vnext').textContent=T('next');$('vnew').textContent=T('new');$('crack').textContent=T('crack');
+ $('vprev').disabled=vs==0;$('vnext').disabled=vs==3;$('vstep').textContent=T('step')+' '+(vs+1)+' '+T('of')+' 4: '+T('s'+(vs+1));
+ [...$('vbits').children].forEach((b,i)=>b.classList.toggle('on',i==vb));
+ const x=vd.c[vb],k=vd.k,pk=k.pub.map((r,i)=>(vs==1&&x.rows.includes(i)?'▶ ':'  ')+(i+1)+': ['+r.a+' | '+r.b+']').join('\n');
+ $('vinfo').textContent=[
+  "'V' = 86 = 01010110\n\n"+T('sk')+': ['+k.s+']\n'+T('pk')+':\n'+pk,
+  'bit '+(vb+1)+' = '+x.bit+'\n'+pk+'\n\n'+T('rows')+': '+x.rows.map(r=>r+1).join(' + ')+'\nu = ['+x.u+']\nv = Σb + '+x.bit+'×48 = '+x.v+' (mod 97)\n'+T('send')+': ['+x.u+' | '+x.v+']',
+  T('calc')+':\nu·s = '+x.u.map((n,i)=>n+'×'+k.s[i]).join(' + ')+' = '+md(dot(x.u,k.s))+'\nv − u·s = '+x.v+' − '+md(dot(x.u,k.s))+' = '+x.d+' (mod 97)\n'+x.d+' : '+T(x.out?'one':'zero'),
+  vd.c.map(c=>c.out).join('')+' = '+parseInt(vd.c.map(c=>c.out).join(''),2)+" = 'V' ✓"][vs];dimOut();sketches.forEach(p=>p.redraw())}
+BITS.forEach((_,i)=>{const b=document.createElement('button');b.textContent='bit '+(i+1);b.style.padding='6px 9px';b.onclick=()=>{vb=i;vRender()};$('vbits').appendChild(b)});
+$('vprev').onclick=()=>{vs--;vRender()};$('vnext').onclick=()=>{vs++;vRender()};$('vnew').onclick=vNew;
+$('crack').onclick=()=>{const id=++run,pub=vd.k.pub,t0=performance.now();let i=0,found=null;const N=97**4;$('crack').disabled=true;
+ (function chunk(){if(id!==run)return;const end=performance.now()+30;
+  while(!found&&i<N&&performance.now()<end){for(let m=Math.min(N,i+50000);i<m;i++){const a=i/912673|0,b=(i/9409|0)%97,c=(i/97|0)%97,d=i%97;let r=0;for(;r<8;r++){const q=pub[r],e=(q.b-q.a[0]*a-q.a[1]*b-q.a[2]*c-q.a[3]*d)%97,f=(e+97)%97;if(f>2&&f<95)break}if(r==8){found=[a,b,c,d];i++;break}}}
+  const sec=(performance.now()-t0)/1000;$('cbar').value=found?97:i/N*97;
+  if(!found&&i<N){$('cout').textContent=T('busy')+': '+i.toLocaleString(lang)+' '+T('tried');setTimeout(chunk,0);return}
+  rate=i/Math.max(sec,.001);$('crack').disabled=false;
+  $('cout').textContent=found?T('found')+' ['+found+'] '+T('in_')+' '+sec.toFixed(1)+' '+T('sec')+' '+String.fromCharCode(parseInt(vd.c.map(x=>{const d=md(x.v-dot(x.u,found));return d>24&&d<73?1:0}).join(''),2))+' ('+i.toLocaleString(lang)+' '+T('tried')+')':T('none');dimOut()})()};
+function dimOut(){const n=+$('dim').value,l=n*Math.log10(97),sec=97**n/(rate||3e7);
+ const f=x=>x<1e4?x.toLocaleString(lang,{maximumFractionDigits:1}):'10^'+Math.round(Math.log10(x));
+ const t=sec<120?f(sec)+' '+T('secs'):sec<7200?f(sec/60)+' '+T('mins'):sec<172800?f(sec/3600)+' '+T('hours'):sec<6e7?f(sec/86400)+' '+T('days'):f(sec/3.15e7)+' '+T('years');
+ $('dout').textContent=n+': 10^'+l.toFixed(0)+' '+T('poss')+'. '+T('time')+': '+t+(rate?'':' ('+T('run')+')')}
+$('dim').oninput=dimOut;
+make('s-v',330,(p,t)=>{if(!vd)return;const w=p.width,bw=Math.min(44,(w-24)/8),x0=w/2-bw*4;
+ const box=(x,y,W,H,c,f)=>{p.stroke(c);p.strokeWeight(2);p.fill(f||C.bg);p.rect(x,y,W,H,7)};
+ box(w/2-30,12,60,60,C.cyan);txt(p,'V',w/2,43,C.ink,34);txt(p,'86',w/2+52,43,C.mut,15);
+ BITS.forEach((bit,i)=>{const x=x0+i*bw,c=vd.c[i],sel=i==vb;p.stroke(C.line);p.strokeWeight(1);p.line(w/2,72,x+bw/2,104);
+  box(x+2,104,bw-4,36,sel?C.amber:C.line);txt(p,bit,x+bw/2,122,C.ink,17);
+  if(vs>0){box(x+2,162,bw-4,52,sel?C.amber:C.line,'#17294c');lock(p,x+bw/2,185,vs==1?C.amber:C.mut,false);txt(p,c.v,x+bw/2,206,C.ink,11)}
+  if(vs>1){box(x+2,236,bw-4,36,sel?C.amber:C.cyan,c.out?'#46351c':'#173a52');txt(p,c.out,x+bw/2,254,C.ink,17)}});
+ if(vs==0)txt(p,T('s1'),w/2,190,C.mut,15);
+ if(vs==1){txt(p,T('locked'),w/2,244,C.mut);const c=vd.c[vb];txt(p,'['+c.u.join(', ')+' | '+c.v+']',w/2,270,C.amber,15)}
+ if(vs==2)txt(p,'v − u·s = '+vd.c[vb].d+'  →  '+vd.c[vb].out,w/2,302,C.amber,15);
+ if(vs==3){const y=302;txt(p,'01010110 → 86 → V ✓',w/2,y,C.cyan,20)}});
+vNew();
+document.querySelectorAll('.fl').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+try{const l=localStorage.getItem('lang');if(l&&l!=='en')setLang(l)}catch(e){}
+</script>
+</body>
+</html>
